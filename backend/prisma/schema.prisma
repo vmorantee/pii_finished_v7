@@ -1,0 +1,275 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  APPLICANT
+  COMPANY
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  TERMINATED
+}
+
+enum CompanyApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PostingStatus {
+  OPEN
+  CLOSED
+  FILLED
+}
+
+enum ApplicationStatus {
+  PENDING
+  INTERVIEW
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         UserRole
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  applicantProfile ApplicantProfile?
+  companyProfile   CompanyProfile?
+  applicationMessages ApplicationMessage[]
+  companyMessages   CompanyMessage[]
+}
+
+model ApplicantProfile {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  education        String?
+  photoUrl         String?
+  externalProjects Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications Application[]
+  skills       ApplicantSkill[]
+  attendanceEntries AttendanceEntry[]
+  portfolioItems PortfolioItem[]
+}
+
+model CompanyProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  companyName String
+  industry    String
+  description String?
+  photoUrl    String?
+  approvalStatus CompanyApprovalStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postings InternshipPosting[]
+  contacts CompanyContact[]
+  messages CompanyMessage[]
+}
+
+model InternshipPosting {
+  id             String        @id @default(uuid())
+  companyId      String
+  title          String
+  description    String
+  capacity       Int
+  status         PostingStatus @default(OPEN)
+  salaryRange    String?
+  period         String?
+  location       String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  company      CompanyProfile @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applications Application[]
+  skills       PostingSkill[]
+  attendanceEntries AttendanceEntry[]
+}
+
+model Application {
+  id                 String            @id @default(uuid())
+  applicantProfileId String
+  postingId          String
+  status             ApplicationStatus @default(PENDING)
+  matchScore         Float             @default(0)
+  motivation         String            @default("")
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  applicantProfile ApplicantProfile   @relation(fields: [applicantProfileId], references: [id], onDelete: Cascade)
+  posting          InternshipPosting @relation(fields: [postingId], references: [id], onDelete: Cascade)
+  messages         ApplicationMessage[]
+  reviews          Review[]
+
+  @@unique([applicantProfileId, postingId])
+  @@index([postingId])
+  @@index([applicantProfileId])
+  @@index([matchScore])
+}
+model CompanyContact {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  email       String?
+  phone       String?
+  title       String?
+  createdAt   DateTime @default(now())
+
+  company     CompanyProfile @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model CompanyMessage {
+  id          String   @id @default(uuid())
+  companyId   String
+  senderId    String
+  applicationId String?
+  body        String
+  createdAt   DateTime @default(now())
+
+  company     CompanyProfile @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sender      User           @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([applicationId])
+}
+
+model ApplicationMessage {
+  id            String   @id @default(uuid())
+  applicationId String
+  senderId      String
+  body          String
+  readAt        DateTime?
+  createdAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  sender      User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([senderId])
+}
+
+model Skill {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  isCustom  Boolean  @default(false) @map("is_custom")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  applicantSkills ApplicantSkill[]
+  postingSkills   PostingSkill[]
+}
+
+model ApplicantSkill {
+  id                 String @id @default(uuid())
+  applicantProfileId String
+  skillId            String
+  level              Int
+
+  applicantProfile ApplicantProfile @relation(fields: [applicantProfileId], references: [id], onDelete: Cascade)
+  skill            Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([applicantProfileId, skillId])
+  @@index([skillId])
+}
+
+model PostingSkill {
+  id        String @id @default(uuid())
+  postingId String
+  skillId   String
+  level     Int
+
+  posting InternshipPosting @relation(fields: [postingId], references: [id], onDelete: Cascade)
+  skill   Skill             @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([postingId, skillId])
+  @@index([skillId])
+}
+
+enum ReviewStatus {
+  ACTIVE
+  FLAGGED
+  REMOVED
+}
+
+enum AttendanceStatus {
+  IN_PROGRESS
+  COMPLETED
+  DROPPED
+}
+
+model Review {
+  id            String    @id @default(uuid())
+  applicationId String
+  authorId      String?   
+  rating        Int
+  body          String?
+  difficultyTag String?
+  cultureTag    String?
+  anonymous     Boolean   @default(true)
+  status        ReviewStatus @default(ACTIVE)
+  moderated     Boolean   @default(false)
+  moderatedBy   String?
+  moderatedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([authorId])
+}
+
+model AttendanceEntry {
+  id                String @id @default(uuid())
+  applicantProfileId String
+  postingId         String
+  role              String
+  startDate         DateTime
+  endDate           DateTime?
+  hours             Int?    
+  status            AttendanceStatus @default(IN_PROGRESS)
+  createdAt         DateTime @default(now())
+
+  applicantProfile ApplicantProfile @relation(fields: [applicantProfileId], references: [id], onDelete: Cascade)
+  posting          InternshipPosting @relation(fields: [postingId], references: [id], onDelete: Cascade)
+
+  @@index([applicantProfileId])
+  @@index([postingId])
+}
+
+model PortfolioItem {
+  id                String   @id @default(uuid())
+  applicantProfileId String
+  title             String
+  description       String?
+  assets            Json?
+  sourceUrl         String
+  sourceVerified    Boolean  @default(false)
+  published         Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  applicantProfile ApplicantProfile @relation(fields: [applicantProfileId], references: [id], onDelete: Cascade)
+
+  @@index([applicantProfileId])
+}

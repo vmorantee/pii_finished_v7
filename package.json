@@ -1,0 +1,38 @@
+{
+  "name": "sdce-internship-platform-workspace",
+  "version": "1.0.0",
+  "description": "Student Digital Career Ecosystem internship management module.",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "prisma:generate": "npm run prisma:generate -w backend",
+    "prisma:migrate": "npm run prisma:migrate -w backend",
+    "prisma:seed": "npm run prisma:seed -w backend"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vmorantee/pii-_finished.git"
+  },
+  "keywords": [
+    "sdce",
+    "internships",
+    "erasmus",
+    "react"
+  ],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/vmorantee/pii-_finished/issues"
+  },
+  "homepage": "https://github.com/vmorantee/pii-_finished#readme",
+  "devDependencies": {
+    "concurrently": "^10.0.3"
+  }
+}
